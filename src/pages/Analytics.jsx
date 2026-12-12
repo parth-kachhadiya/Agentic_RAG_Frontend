@@ -4,6 +4,8 @@ import { ArrowLeft, MessagesSquare, Timer, ThumbsUp, ThumbsDown } from "lucide-r
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Tooltip, Cell } from "recharts";
 import { getAnalyticsSummary } from "../api";
 import { useAuth } from "../context/AuthContext";
+import ThemeToggle from "../components/ThemeToggle";
+import ResponseTimePercentile from "../components/ResponseTimePercentile";
 
 const DOMAIN_COLORS = {
   billing: "#2F9E68",
@@ -49,8 +51,21 @@ export default function Analytics() {
 
   if (!data) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="font-mono text-sm text-muted">Loading...</p>
+      <div className="min-h-screen bg-gradient-to-b from-canvas to-brand-soft/20 px-6 py-8" role="status" aria-label="Loading analytics">
+        <div className="max-w-4xl mx-auto">
+          <div className="skeleton h-7 w-36 mb-8" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="bg-surface border border-gray-100 rounded-2xl p-5">
+                <div className="skeleton h-3 w-24 mb-3" />
+                <div className="skeleton h-7 w-16" />
+              </div>
+            ))}
+          </div>
+          <div className="bg-surface border border-gray-100 rounded-2xl p-6">
+            <div className="skeleton h-[240px] w-full" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -61,25 +76,30 @@ export default function Analytics() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-canvas to-brand-soft/20 px-6 py-8">
       <div className="max-w-4xl mx-auto">
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center justify-between mb-8 animate-fade-up">
           <h1 className="font-display font-semibold text-2xl">Analytics</h1>
+          <div className="flex items-center gap-3">
+          <ThemeToggle />
           <Link
             to="/"
-            className="flex items-center gap-1.5 text-sm text-muted hover:text-ink transition-colors"
+            className="press group flex items-center gap-1.5 text-sm text-muted hover:text-ink px-2 py-1 -mx-2 rounded-md hover:bg-surface"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4 transition-transform duration-200 ease-spring group-hover:-translate-x-1" />
             Back to chat
           </Link>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
-          <Card icon={MessagesSquare} label="Total conversations" value={data.total_conversations} />
+          <Card index={1} icon={MessagesSquare} label="Total conversations" value={data.total_conversations} />
           <Card
+            index={2}
             icon={Timer}
             label="Avg. response time"
             value={data.average_response_time_seconds ? `${data.average_response_time_seconds}s` : "—"}
           />
           <Card
+            index={3}
             icon={ThumbsUp}
             label="Satisfaction"
             value={satisfactionPct !== null ? `${satisfactionPct}%` : "—"}
@@ -96,17 +116,18 @@ export default function Analytics() {
           />
         </div>
 
-        <div className="bg-surface border border-gray-100 rounded-2xl p-6 shadow-sm shadow-ink/5">
+        <div className="bg-surface border border-gray-100 rounded-2xl p-6 shadow-sm shadow-ink/5 animate-fade-up stagger" style={{ "--i": 4 }}>
           <h2 className="font-mono text-xs uppercase tracking-wide text-muted mb-4">Agent usage</h2>
           <ResponsiveContainer width="100%" height={240}>
             <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#F0F0F5" vertical={false} />
-              <XAxis dataKey="domain" tick={{ fontSize: 12, fontFamily: "JetBrains Mono" }} />
-              <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--gray-100))" vertical={false} />
+              <XAxis dataKey="domain" tick={{ fontSize: 12, fontFamily: "JetBrains Mono", fill: "rgb(var(--muted))" }} />
+              <YAxis tick={{ fontSize: 12, fill: "rgb(var(--muted))" }} allowDecimals={false} />
               <Tooltip
-                contentStyle={{ borderRadius: 10, border: "1px solid #F0F0F5", fontSize: 13 }}
+                cursor={{ fill: "rgb(var(--brand-soft))", opacity: 0.6, radius: 6 }}
+                contentStyle={{ borderRadius: 10, border: "1px solid rgb(var(--gray-200))", background: "rgb(var(--surface))", color: "rgb(var(--ink))", fontSize: 13, boxShadow: "0 8px 24px rgba(20,22,43,0.08)" }}
               />
-              <Bar dataKey="count" radius={[6, 6, 0, 0]}>
+              <Bar dataKey="count" radius={[6, 6, 0, 0]} animationDuration={900} animationEasing="ease-out">
                 {chartData.map((entry) => (
                   <Cell key={entry.domain} fill={DOMAIN_COLORS[entry.domain] || "#5B4FE8"} />
                 ))}
@@ -114,16 +135,21 @@ export default function Analytics() {
             </BarChart>
           </ResponsiveContainer>
         </div>
+
+        <ResponseTimePercentile samples={data.response_times} index={5} />
       </div>
     </div>
   );
 }
 
-function Card({ icon: Icon, label, value, sub }) {
+function Card({ icon: Icon, label, value, sub, index = 0 }) {
   return (
-    <div className="bg-surface border border-gray-100 rounded-2xl p-5 shadow-sm shadow-ink/5 hover:shadow-md hover:shadow-ink/5 transition-shadow">
+    <div
+      style={{ "--i": index }}
+      className="group bg-surface border border-gray-100 rounded-2xl p-5 shadow-sm shadow-ink/5 hover:shadow-lg hover:shadow-brand/10 hover:border-brand/20 hover:-translate-y-0.5 transition-all duration-300 ease-smooth animate-fade-up stagger"
+    >
       <div className="flex items-center gap-1.5 mb-2">
-        <Icon className="w-3.5 h-3.5 text-brand" />
+        <Icon className="w-3.5 h-3.5 text-brand transition-transform duration-300 ease-spring group-hover:scale-125 group-hover:-rotate-6" />
         <p className="font-mono text-xs uppercase tracking-wide text-muted">{label}</p>
       </div>
       <p className="font-display text-2xl font-semibold">{value}</p>

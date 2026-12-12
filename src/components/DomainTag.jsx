@@ -12,12 +12,13 @@ export default function DomainTag({ domain }) {
   const parts = domain.split("+");
 
   return (
-    <div className="flex items-center gap-1.5 flex-wrap">
+    <div className="flex items-center gap-1.5 flex-wrap animate-fade-up">
       <span className="font-mono text-[10px] text-muted uppercase tracking-wide">routed via</span>
-      {parts.map((d) => (
+      {parts.map((d, i) => (
         <span
           key={d}
-          className={`font-mono text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded border ${
+          style={{ "--i": i + 1 }}
+          className={`font-mono text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded border animate-check-in stagger ${
             COLORS[d] || "bg-gray-100 text-gray-500 border-gray-200"
           }`}
         >

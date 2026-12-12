@@ -2,16 +2,59 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Theme palette (RGB triplets so Tailwind opacity modifiers keep working) */
+:root {
+  --ink: 20 22 43;
+  --muted: 107 114 128;
+  --surface: 255 255 255;
+  --canvas: 247 248 251;
+  --brand: 91 79 232;
+  --brand-hover: 75 63 219;
+  --brand-soft: 238 235 255;
+  --gray-50: 249 250 251;
+  --gray-100: 243 244 246;
+  --gray-200: 229 231 235;
+  --gray-300: 209 213 219;
+  --gray-400: 156 163 175;
+  --gray-500: 107 114 128;
+  --skeleton-a: 238 240 245;
+  --skeleton-b: 247 248 251;
+  color-scheme: light;
+}
+.dark {
+  --ink: 232 234 244;
+  --muted: 150 155 175;
+  --surface: 25 27 42;
+  --canvas: 15 16 27;
+  --brand: 124 112 255;
+  --brand-hover: 108 96 245;
+  --brand-soft: 42 38 84;
+  --gray-50: 30 32 48;
+  --gray-100: 38 41 60;
+  --gray-200: 50 54 76;
+  --gray-300: 70 75 100;
+  --gray-400: 110 115 140;
+  --gray-500: 150 155 175;
+  --skeleton-a: 32 35 52;
+  --skeleton-b: 44 47 68;
+  color-scheme: dark;
+}
+
 body {
   @apply bg-canvas text-ink font-body antialiased;
 }
 
+::selection {
+  @apply bg-brand/20 text-ink;
+}
+
+/* Kept for backwards compatibility with any external usage */
 @keyframes messageIn {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .message-in {
-  animation: messageIn 0.25s ease-out;
+  animation: messageIn 0.25s ease-out both;
 }
 
 @keyframes fadeIn {
@@ -19,15 +62,190 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
-}
+/* Streaming caret: soft fade rather than a hard on/off blink */
 .cursor-blink {
-  animation: blink 1s step-start infinite;
+  @apply animate-soft-blink;
+}
+
+@layer components {
+  /* Tactile press: every clickable thing gently gives under the finger */
+  .press {
+    transition-property: transform, color, background-color, border-color, box-shadow, opacity;
+    @apply duration-200 ease-spring active:scale-[0.96] active:duration-75;
+  }
+
+  /* Text shimmer for "thinking" stage messages */
+  .text-shimmer {
+    background-image: linear-gradient(
+      90deg,
+      rgb(var(--muted)) 0%,
+      rgb(var(--muted)) 40%,
+      rgb(var(--brand)) 50%,
+      rgb(var(--muted)) 60%,
+      rgb(var(--muted)) 100%
+    );
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    @apply animate-shimmer;
+  }
+
+  /* Skeleton loading block */
+  .skeleton {
+    background-image: linear-gradient(90deg, rgb(var(--skeleton-a)) 0%, rgb(var(--skeleton-b)) 50%, rgb(var(--skeleton-a)) 100%);
+    background-size: 200% 100%;
+    @apply animate-shimmer rounded-md;
+  }
+}
+
+/* Click ripple (see src/lib/ripple.js) */
+.ripple-host {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.ripple {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: currentColor;
+  opacity: 0.25;
+  transform: scale(0);
+  animation: ripple 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  z-index: -1;
+}
+@keyframes ripple {
+  to { transform: scale(1); opacity: 0; }
+}
+
+/* Tiny celebratory burst for positive feedback */
+.burst {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 9999px;
+  pointer-events: none;
+  animation: burst 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes burst {
+  0% { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; }
+  100% { transform: rotate(var(--a)) translateY(-16px) scale(0.4); opacity: 0; }
+}
+
+/* ---------- Theme switch: pond-ripple reveal (see src/lib/theme.js) ---------- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  z-index: 2;
+}
+.theme-ring {
+  position: fixed;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 9999;
+  border: 2px solid rgb(var(--brand) / 0.35);
+  box-shadow: 0 0 24px rgb(var(--brand) / 0.25), inset 0 0 24px rgb(var(--brand) / 0.15);
+  transform: translate(-50%, -50%) scale(0);
+  will-change: transform, opacity;
+}
+
+/* Subtle scrollbar: hidden until you hover the panel, thin and theme-aware */
+.scroll-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  scrollbar-gutter: stable;
+}
+.scroll-subtle:hover,
+.scroll-subtle:focus-within {
+  scrollbar-color: rgb(var(--gray-300)) transparent;
+}
+.scroll-subtle::-webkit-scrollbar {
+  width: 6px;
+}
+.scroll-subtle::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-subtle::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 9999px;
+}
+.scroll-subtle:hover::-webkit-scrollbar-thumb {
+  background: rgb(var(--gray-300));
+}
+.scroll-subtle::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--gray-400));
+}
+
+/* Brand range slider with a filled track (set style="--pct: 40%") */
+.range-brand {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    rgb(var(--brand)) 0%,
+    rgb(var(--brand)) var(--pct, 0%),
+    rgb(var(--gray-200)) var(--pct, 0%),
+    rgb(var(--gray-200)) 100%
+  );
+  cursor: pointer;
+  outline: none;
+}
+.range-brand::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: rgb(var(--surface));
+  border: 2px solid rgb(var(--brand));
+  box-shadow: 0 2px 6px rgb(var(--brand) / 0.3);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
+}
+.range-brand::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: rgb(var(--surface));
+  border: 2px solid rgb(var(--brand));
+  box-shadow: 0 2px 6px rgb(var(--brand) / 0.3);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
+}
+.range-brand:hover::-webkit-slider-thumb { transform: scale(1.15); }
+.range-brand:active::-webkit-slider-thumb { transform: scale(1.25); box-shadow: 0 0 0 6px rgb(var(--brand) / 0.15); }
+.range-brand:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgb(var(--brand) / 0.25); }
+.range-brand:hover::-moz-range-thumb { transform: scale(1.15); }
+.range-brand:active::-moz-range-thumb { transform: scale(1.25); box-shadow: 0 0 0 6px rgb(var(--brand) / 0.15); }
+
+/* Stagger helper: set style={{ "--i": index }} */
+.stagger {
+  animation-delay: calc(var(--i, 0) * 60ms);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cursor-blink { animation: none; }
-  * { transition: none !important; animation-duration: 0.01ms !important; }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .ripple,
+  .burst,
+  .theme-ring {
+    display: none;
+  }
+  .text-shimmer {
+    color: rgb(var(--muted));
+    background: none;
+  }
 }
