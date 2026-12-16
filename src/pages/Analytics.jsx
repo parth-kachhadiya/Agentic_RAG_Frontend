@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, MessagesSquare, Timer, ThumbsUp, ThumbsDown } from "lucide-react";
+import { ArrowLeft, MessagesSquare, Timer, ThumbsUp, ThumbsDown, DollarSign, Coins, CalendarDays } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, CartesianGrid, Tooltip, Cell } from "recharts";
 import { getAnalyticsSummary } from "../api";
 import { useAuth } from "../context/AuthContext";
@@ -116,12 +116,28 @@ export default function Analytics() {
           />
         </div>
 
-        <div className="bg-surface border border-gray-100 rounded-2xl p-6 shadow-sm shadow-ink/5 animate-fade-up stagger" style={{ "--i": 4 }}>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
+          <Card index={4} icon={DollarSign} label="Total cost" value={formatUsd(data.cost?.total_usd)}
+            sub={data.cost ? `${data.cost.queries_with_cost} queries` : null} corner={formatInr(data.cost?.total_usd)} />
+          <Card index={5} icon={Coins} label="Avg. cost / query" value={formatUsd(data.cost?.average_per_query_usd)}
+            corner={formatInr(data.cost?.average_per_query_usd)} />
+          <Card index={6} icon={CalendarDays} label="Cost this month" value={formatUsd(data.cost?.this_month_usd)}
+            corner={formatInr(data.cost?.this_month_usd)} />
+        </div>
+
+        <div className="bg-surface border border-gray-100 rounded-2xl p-6 shadow-sm shadow-ink/5 animate-fade-up stagger" style={{ "--i": 7 }}>
           <h2 className="font-mono text-xs uppercase tracking-wide text-muted mb-4">Agent usage</h2>
-          <ResponsiveContainer width="100%" height={240}>
-            <BarChart data={chartData}>
+          <ResponsiveContainer width="100%" height={280}>
+            <BarChart data={chartData} margin={{ bottom: 10 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--gray-100))" vertical={false} />
-              <XAxis dataKey="domain" tick={{ fontSize: 12, fontFamily: "JetBrains Mono", fill: "rgb(var(--muted))" }} />
+              <XAxis
+                dataKey="domain"
+                interval={0}
+                angle={-35}
+                textAnchor="end"
+                height={80}
+                tick={{ fontSize: 12, fontFamily: "JetBrains Mono", fill: "rgb(var(--muted))" }}
+              />
               <YAxis tick={{ fontSize: 12, fill: "rgb(var(--muted))" }} allowDecimals={false} />
               <Tooltip
                 cursor={{ fill: "rgb(var(--brand-soft))", opacity: 0.6, radius: 6 }}
@@ -136,17 +152,31 @@ export default function Analytics() {
           </ResponsiveContainer>
         </div>
 
-        <ResponseTimePercentile samples={data.response_times} index={5} />
+        <ResponseTimePercentile samples={data.response_times} index={8} />
       </div>
     </div>
   );
 }
 
-function Card({ icon: Icon, label, value, sub, index = 0 }) {
+// Fixed rate, update now and then (mid-market rate on 2026-12-16, wise.com).
+const USD_TO_INR = 92.10;
+
+function formatInr(usd) {
+  if (usd === null || usd === undefined) return null;
+  return `₹${(usd * USD_TO_INR).toFixed(2)}`;
+}
+
+// Cost values are small: show 4 decimals under $1 ($0.0131), 2 above ($12.40).
+function formatUsd(v) {
+  if (v === null || v === undefined) return "—";
+  return `$${v.toFixed(v < 1 ? 4 : 2)}`;
+}
+
+function Card({ icon: Icon, label, value, sub, corner, index = 0 }) {
   return (
     <div
       style={{ "--i": index }}
-      className="group bg-surface border border-gray-100 rounded-2xl p-5 shadow-sm shadow-ink/5 hover:shadow-lg hover:shadow-brand/10 hover:border-brand/20 hover:-translate-y-0.5 transition-all duration-300 ease-smooth animate-fade-up stagger"
+      className="relative group bg-surface border border-gray-100 rounded-2xl p-5 shadow-sm shadow-ink/5 hover:shadow-lg hover:shadow-brand/10 hover:border-brand/20 hover:-translate-y-0.5 transition-all duration-300 ease-smooth animate-fade-up stagger"
     >
       <div className="flex items-center gap-1.5 mb-2">
         <Icon className="w-3.5 h-3.5 text-brand transition-transform duration-300 ease-spring group-hover:scale-125 group-hover:-rotate-6" />
@@ -154,6 +184,7 @@ function Card({ icon: Icon, label, value, sub, index = 0 }) {
       </div>
       <p className="font-display text-2xl font-semibold">{value}</p>
       {sub && <div className="text-xs text-muted mt-1">{sub}</div>}
+      {corner && <span className="absolute bottom-3 right-4 font-mono text-xs text-muted">{corner}</span>}
     </div>
   );
 }
