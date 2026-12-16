@@ -13,7 +13,50 @@ const DOMAIN_COLORS = {
   product: "#8B5FE8",
   faq: "#C9932E",
   complaint: "#E0573B",
+  unknown: "#8A8FA3",
 };
+const FALLBACK_COLOR = "#5B4FE8";
+const colorOf = (part) => DOMAIN_COLORS[part] || FALLBACK_COLOR;
+
+// "billing+technical" -> ["billing", "technical"]
+const routeParts = (domain) => (domain ? domain.split("+").map((p) => p.trim()).filter(Boolean) : []);
+// Safe SVG id for a route's striped fill
+const gradientId = (domain) => `route-${(domain || "none").replace(/[^a-z0-9]+/gi, "-")}`;
+
+// X-axis label: one line per section, each in its own colour, joined by small "+" marks.
+function RouteTick({ x, y, payload }) {
+  const parts = routeParts(payload.value);
+  if (!parts.length) {
+    return (
+      <text x={x} y={y + 14} textAnchor="middle" fontSize={11} fontFamily="JetBrains Mono" fill="rgb(var(--muted))">
+        (none)
+      </text>
+    );
+  }
+  const lineHeight = 14;
+  return (
+    <g transform={`translate(${x},${y + 14})`}>
+      {parts.map((part, i) => (
+        <text
+          key={part}
+          y={i * lineHeight * 1.6}
+          textAnchor="middle"
+          fontSize={11}
+          fontFamily="JetBrains Mono"
+          fontWeight={600}
+          fill={colorOf(part)}
+        >
+          {part}
+          {i < parts.length - 1 && (
+            <tspan x={0} dy={lineHeight * 0.8} fontSize={10} fontWeight={400} fill="rgb(var(--muted))">
+              +
+            </tspan>
+          )}
+        </text>
+      ))}
+    </g>
+  );
+}
 
 export default function Analytics() {
   const { token } = useAuth();
@@ -71,6 +114,8 @@ export default function Analytics() {
   }
 
   const chartData = Object.entries(data.agent_usage).map(([domain, count]) => ({ domain, count }));
+  const multiRoutes = chartData.filter((d) => routeParts(d.domain).length > 1);
+  const maxParts = Math.max(1, ...chartData.map((d) => routeParts(d.domain).length));
   const satisfactionPct = data.satisfaction.score !== null ? Math.round(data.satisfaction.score * 100) : null;
 
   return (
@@ -127,25 +172,43 @@ export default function Analytics() {
 
         <div className="bg-surface border border-gray-100 rounded-2xl p-6 shadow-sm shadow-ink/5 animate-fade-up stagger" style={{ "--i": 7 }}>
           <h2 className="font-mono text-xs uppercase tracking-wide text-muted mb-4">Agent usage</h2>
-          <ResponsiveContainer width="100%" height={280}>
-            <BarChart data={chartData} margin={{ bottom: 10 }}>
+          <ResponsiveContainer width="100%" height={220 + maxParts * 22}>
+            <BarChart data={chartData} margin={{ bottom: 4 }}>
+              <defs>
+                {/* A bar for a multi-section route is striped in its sections' colours */}
+                {multiRoutes.map(({ domain }) => {
+                  const parts = routeParts(domain);
+                  return (
+                    <linearGradient key={domain} id={gradientId(domain)} x1="0" y1="0" x2="1" y2="0">
+                      {parts.flatMap((part, i) => [
+                        <stop key={`${part}-a`} offset={`${(i / parts.length) * 100}%`} stopColor={colorOf(part)} />,
+                        <stop key={`${part}-b`} offset={`${((i + 1) / parts.length) * 100}%`} stopColor={colorOf(part)} />,
+                      ])}
+                    </linearGradient>
+                  );
+                })}
+              </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--gray-100))" vertical={false} />
               <XAxis
                 dataKey="domain"
                 interval={0}
-                angle={-35}
-                textAnchor="end"
-                height={80}
-                tick={{ fontSize: 12, fontFamily: "JetBrains Mono", fill: "rgb(var(--muted))" }}
+                height={14 + maxParts * 22}
+                tick={<RouteTick />}
+                tickLine={false}
               />
               <YAxis tick={{ fontSize: 12, fill: "rgb(var(--muted))" }} allowDecimals={false} />
               <Tooltip
                 cursor={{ fill: "rgb(var(--brand-soft))", opacity: 0.6, radius: 6 }}
+                labelFormatter={(domain) => routeParts(domain).join(" + ") || "(none)"}
+                formatter={(value) => [value, "conversations"]}
                 contentStyle={{ borderRadius: 10, border: "1px solid rgb(var(--gray-200))", background: "rgb(var(--surface))", color: "rgb(var(--ink))", fontSize: 13, boxShadow: "0 8px 24px rgba(20,22,43,0.08)" }}
               />
               <Bar dataKey="count" radius={[6, 6, 0, 0]} animationDuration={900} animationEasing="ease-out">
                 {chartData.map((entry) => (
-                  <Cell key={entry.domain} fill={DOMAIN_COLORS[entry.domain] || "#5B4FE8"} />
+                  <Cell
+                    key={entry.domain}
+                    fill={routeParts(entry.domain).length > 1 ? `url(#${gradientId(entry.domain)})` : colorOf(entry.domain)}
+                  />
                 ))}
               </Bar>
             </BarChart>
